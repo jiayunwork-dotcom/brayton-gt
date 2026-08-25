@@ -29,5 +29,6 @@ func TurbineExitTemp(t3, t4s, etaT float64) float64 {
 	if etaT <= 0 {
 		return t3
 	}
-	return t3 - etaT*(t3-t4s)
+	t4 := t3 - etaT*(t3-t4s)
+	return overlayTurbineExit(t4)
 }
