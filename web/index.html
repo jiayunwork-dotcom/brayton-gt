@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>brayton-gt - Gas Turbine Brayton Cycle</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f5; color: #333; padding: 20px; }
+        h1 { text-align: center; margin-bottom: 8px; color: #2c3e50; }
+        .sub { text-align: center; color: #7f8c8d; margin-bottom: 20px; font-size: 14px; }
+        .container { max-width: 1000px; margin: 0 auto; background: #fff; border-radius: 8px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+        .field label { display: block; margin-bottom: 4px; font-weight: 500; font-size: 13px; }
+        .field input { width: 100%; padding: 8px 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 14px; }
+        .actions { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; }
+        button { padding: 10px 22px; background: #3498db; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; }
+        button:hover { background: #2980b9; }
+        button.ghost { background: #95a5a6; }
+        button.ghost:hover { background: #7f8c8d; }
+        .stats { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 16px; font-size: 13px; }
+        .stat { background: #f0f4f8; padding: 8px 12px; border-radius: 4px; }
+        .stat b { color: #2c3e50; }
+        .chart-wrap { position: relative; width: 100%; height: 420px; }
+        canvas { width: 100%; height: 100%; }
+        .error { color: #e74c3c; margin-top: 12px; }
+        .note { color: #7f8c8d; font-size: 12px; margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <h1>brayton-gt</h1>
+    <div class="sub">Air-standard Brayton cycle: ideal &amp; actual efficiency, net work, T-s diagram</div>
+    <div class="container">
+        <div class="grid">
+            <div class="field"><label>pressure ratio rp</label><input type="text" id="rp" value="12"></div>
+            <div class="field"><label>specific-heat ratio gamma</label><input type="text" id="gamma" value="1.4"></div>
+            <div class="field"><label>inlet T1 (K)</label><input type="text" id="t1" value="288"></div>
+            <div class="field"><label>turbine inlet T3 (K)</label><input type="text" id="t3" value="1600"></div>
+            <div class="field"><label>compressor eff eta_c</label><input type="text" id="eta_c" value="0.9"></div>
+            <div class="field"><label>turbine eff eta_t</label><input type="text" id="eta_t" value="0.9"></div>
+            <div class="field"><label>example file</label><input type="text" id="example" value="example/rp-12.json"></div>
+            <div class="field"><label>&nbsp;</label><button class="ghost" onclick="loadExample()">Load example</button></div>
+        </div>
+        <div class="actions">
+            <button onclick="runActual()">Compute actual cycle</button>
+            <button onclick="runIdeal()">Compute ideal cycle</button>
+            <span id="flagline" class="stat"></span>
+        </div>
+        <div class="stats" id="stats"></div>
+        <div class="chart-wrap"><canvas id="chart"></canvas></div>
+        <div class="error" id="error"></div>
+        <div class="note" id="note"></div>
+    </div>
+    <script>
+        const canvas = document.getElementById('chart');
+        const ctx = canvas.getContext('2d');
+
+        function readInputs() {
+            return {
+                rp: parseFloat(document.getElementById('rp').value),
+                gamma: parseFloat(document.getElementById('gamma').value),
+                t1: parseFloat(document.getElementById('t1').value),
+                t3: parseFloat(document.getElementById('t3').value),
+                eta_c: parseFloat(document.getElementById('eta_c').value),
+                eta_t: parseFloat(document.getElementById('eta_t').value)
+            };
+        }
+
+        function setError(msg) {
+            document.getElementById('error').textContent = msg || '';
+            document.getElementById('note').textContent = '';
+        }
+
+        async function apiCall(endpoint, body) {
+            const resp = await fetch('/api/' + endpoint, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(body)
+            });
+            return resp.json();
+        }
+
+        async function runActual() {
+            setError('');
+            const inp = readInputs();
+            const res = await apiCall('actual', inp);
+            if (res.error) { setError(res.error); return; }
+            renderActual(res);
+        }
+
+        async function runIdeal() {
+            setError('');
+            const inp = readInputs();
+            const res = await apiCall('ideal', {rp: inp.rp, gamma: inp.gamma, t1: inp.t1});
+            if (res.error) { setError(res.error); return; }
+            renderIdeal(res);
+        }
+
+        function renderActual(res) {
+            document.getElementById('stats').innerHTML =
+                '<div class="stat">T1: <b>' + res.t1.toFixed(1) + ' K</b></div>' +
+                '<div class="stat">T2: <b>' + res.t2.toFixed(1) + ' K</b></div>' +
+                '<div class="stat">T3: <b>' + res.t3.toFixed(1) + ' K</b></div>' +
+                '<div class="stat">T4: <b>' + res.t4.toFixed(1) + ' K</b></div>' +
+                '<div class="stat">net work: <b>' + res.w_net.toFixed(1) + ' J/kg</b></div>' +
+                '<div class="stat">heat in: <b>' + res.q_in.toFixed(1) + ' J/kg</b></div>' +
+                '<div class="stat">thermal eff: <b>' + (res.eta_thermal * 100).toFixed(2) + ' %</b></div>' +
+                '<div class="stat">ideal eff: <b>' + (res.ideal_eta * 100).toFixed(2) + ' %</b></div>';
+            const flag = document.getElementById('flagline');
+            if (res.tit_limited) {
+                flag.innerHTML = '<span style="color:#e67e22">TIT-limited (requested T3 exceeds material ceiling ' + res.tit_ceiling.toFixed(0) + ' K)</span>';
+            } else {
+                flag.innerHTML = '<span style="color:#27ae60">within TIT envelope</span>';
+            }
+            const note = document.getElementById('note');
+            note.textContent = 'Net work peaks at an intermediate pressure ratio, not at the highest rp: raising rp further can reduce output.';
+            drawTS([res.t1, res.t2, res.t3, res.t4], parseFloat(document.getElementById('rp').value), parseFloat(document.getElementById('gamma').value));
+        }
+
+        function renderIdeal(res) {
+            document.getElementById('stats').innerHTML =
+                '<div class="stat">T1: <b>' + res.t1.toFixed(1) + ' K</b></div>' +
+                '<div class="stat">T2: <b>' + res.t2.toFixed(1) + ' K</b></div>' +
+                '<div class="stat">T3: <b>' + res.t3.toFixed(1) + ' K</b></div>' +
+                '<div class="stat">T4: <b>' + res.t4.toFixed(1) + ' K</b></div>' +
+                '<div class="stat">ideal eff: <b>' + (res.eta_ideal * 100).toFixed(2) + ' %</b></div>' +
+                '<div class="stat">net work: <b>' + res.w_net.toFixed(1) + ' J/kg</b></div>';
+            document.getElementById('flagline').innerHTML = '';
+            drawTS([res.t1, res.t2, res.t3, res.t4], parseFloat(document.getElementById('rp').value), parseFloat(document.getElementById('gamma').value));
+        }
+
+        async function loadExample() {
+            setError('');
+            const path = document.getElementById('example').value;
+            try {
+                const resp = await fetch(path);
+                const cfg = await resp.json();
+                document.getElementById('rp').value = cfg.rp;
+                document.getElementById('gamma').value = cfg.gamma;
+                document.getElementById('t1').value = cfg.t1;
+                document.getElementById('t3').value = cfg.t3;
+                document.getElementById('eta_c').value = cfg.eta_c;
+                document.getElementById('eta_t').value = cfg.eta_t;
+            } catch (e) {
+                setError('could not load ' + path);
+            }
+        }
+
+        // dimensionless entropy ds/cp = ln(T2/T1) - k*ln(p2/p1), k=(gamma-1)/gamma
+        function entropy(t, pref, p, gamma) {
+            const k = (gamma - 1) / gamma;
+            return Math.log(t) - k * Math.log(p) - (Math.log(pref <= 0 ? 1 : pref));
+        }
+
+        function drawTS(T, rp, gamma) {
+            const w = canvas.width = canvas.clientWidth;
+            const h = canvas.height = canvas.clientHeight;
+            ctx.clearRect(0, 0, w, h);
+            const padL = 60, padR = 20, padT = 20, padB = 40;
+            const plotW = w - padL - padR, plotH = h - padT - padB;
+            const p1 = 1, p2 = rp;
+            const S = [
+                entropy(T[0], T[0], p1, gamma),
+                entropy(T[1], T[0], p2, gamma),
+                entropy(T[2], T[0], p2, gamma),
+                entropy(T[3], T[0], p1, gamma)
+            ];
+            let sMin = Math.min(...S), sMax = Math.max(...S);
+            let tMin = Math.min(...T), tMax = Math.max(...T);
+            if (sMax - sMin < 1e-6) { sMax += 0.1; sMin -= 0.1; }
+            if (tMax - tMin < 1e-6) { tMax += 10; tMin -= 10; }
+            const sPix = s => padL + (s - sMin) / (sMax - sMin) * plotW;
+            const tPix = t => padT + plotH - (t - tMin) / (tMax - tMin) * plotH;
+
+            ctx.strokeStyle = '#ccc'; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(padL, padT); ctx.lineTo(padL, padT + plotH); ctx.lineTo(padL + plotW, padT + plotH); ctx.stroke();
+            ctx.fillStyle = '#666'; ctx.font = '12px sans-serif';
+            ctx.fillText('T (K)', padL - 40, padT + 12);
+            ctx.fillText('s/cp', padL + plotW - 24, padT + plotH + 28);
+
+            // closed loop 1->2->3->4->1
+            const loop = [[0,1],[1,2],[2,3],[3,0]];
+            ctx.strokeStyle = '#3498db'; ctx.lineWidth = 2; ctx.beginPath();
+            for (const [a, b] of loop) {
+                const x1 = sPix(S[a]), y1 = tPix(T[a]);
+                const x2 = sPix(S[b]), y2 = tPix(T[b]);
+                if (a === 0) ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
+            }
+            ctx.stroke();
+
+            const labels = ['1', '2', '3', '4'];
+            ctx.fillStyle = '#2c3e50';
+            for (let i = 0; i < 4; i++) {
+                ctx.fillText(labels[i] + ' (' + T[i].toFixed(0) + 'K)', sPix(S[i]) + 4, tPix(T[i]) - 4);
+            }
+        }
+    </script>
+</body>
+</html>
