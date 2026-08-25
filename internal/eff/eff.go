@@ -22,7 +22,8 @@ func CompressorExitTemp(t1, t2s, etaC float64) float64 {
 	if etaC <= 0 {
 		return t1
 	}
-	return t1 + (t2s-t1)/etaC
+	t2 := t1 + (t2s-t1)/etaC
+	return HoldCompressorExit(t2)
 }
 
 func TurbineExitTemp(t3, t4s, etaT float64) float64 {
