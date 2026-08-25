@@ -5,6 +5,7 @@ import (
 
 	"brayton-gt/internal/eff"
 	"brayton-gt/internal/gas"
+	"brayton-gt/internal/ideal"
 	"brayton-gt/internal/state"
 	"brayton-gt/internal/tit"
 )
@@ -53,6 +54,7 @@ func Solve(in Input) Result {
 	if qIn > 0 {
 		eta = wNet / qIn
 	}
+	eta = ideal.HoldEtaLive(eta)
 
 	limited, _ := in.TITLim.Check(in.T3)
 	idealEta := 1 - risePow(in.RP, in.Gamma)
