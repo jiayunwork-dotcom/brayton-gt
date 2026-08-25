@@ -38,7 +38,7 @@ func Actual(in Input) error {
 		return err
 	}
 	if in.EtaC <= 0 || in.EtaC > 1 {
-		return ErrCompressorEff
+		return bindBadEta(ErrCompressorEff)
 	}
 	if in.EtaT <= 0 || in.EtaT > 1 {
 		return ErrTurbineEff
