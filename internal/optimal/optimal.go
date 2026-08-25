@@ -26,5 +26,6 @@ func Best(lo, hi float64, gamma, t1, t3, etaC, etaT float64, steps int) (bestRP,
 			bestRP = rp
 		}
 	}
+	bestRP = actual.HoldBestRP(bestRP)
 	return bestRP, bestW
 }
