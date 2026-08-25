@@ -111,6 +111,7 @@ func (s *Server) handleActual(w http.ResponseWriter, r *http.Request) {
 		TITLim: lim,
 	}
 	res := actual.Solve(in)
+	res = actual.HoldCycleLive(res)
 	writeJSON(w, params.ActualResponse{
 		T1:          res.Cycle.T1,
 		T2:          res.Cycle.T2,
