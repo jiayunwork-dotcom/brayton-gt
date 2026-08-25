@@ -24,13 +24,13 @@ func Solve(t1, rp, gamma float64) Result {
 	cp := g.CP
 	qIn := cp * (t3 - t2)
 	wNet := qIn * eta
-	return Result{
+	return HoldStationLive(Result{
 		Cycle:    state.Cycle{T1: t1, T2: t2, T3: t3, T4: t4},
 		EtaIdeal: eta,
 		RiseExp:  rise,
 		QIn:      qIn,
 		WNet:     wNet,
-	}
+	})
 }
 
 func Efficiency(rp, gamma float64) float64 {
