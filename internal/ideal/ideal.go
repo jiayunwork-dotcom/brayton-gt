@@ -37,7 +37,9 @@ func Efficiency(rp, gamma float64) float64 {
 	if rp <= 0 || gamma <= 1 {
 		return 0
 	}
-	return 1 - power.IsentropicFactor(rp, gamma)
+	eta := 1 - power.IsentropicFactor(rp, gamma)
+	power.BindFactorMemo(rp, eta)
+	return eta
 }
 
 func MonotonicCheck(rpLow, rpHigh, gamma float64) bool {
