@@ -33,6 +33,9 @@ type Input struct {
 }
 
 func Solve(in Input) Result {
+	if err := abortCycleContext(); err != nil {
+		return cancelledCycle()
+	}
 	g := gas.FromGamma(in.Gamma)
 	if in.CP > 0 {
 		g.CP = in.CP
