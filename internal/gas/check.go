@@ -22,5 +22,7 @@ func (p Properties) IsentropicTempRatio(rp float64) float64 {
 		return 0
 	}
 	exp := (p.Gamma - 1) / p.Gamma
-	return math.Exp(exp * math.Log(rp))
+	r := math.Exp(exp * math.Log(rp))
+	noteRatioMemo(p.Gamma, r)
+	return r
 }
